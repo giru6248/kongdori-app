@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <title>공도리 NBA V1</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", sans-serif;
+      background: #0f172a; color: #f1f5f9; padding-bottom: 80px;
+    }
+    header {
+      position: sticky; top: 0; z-index: 10;
+      background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(8px);
+      padding: 14px 16px; border-bottom: 1px solid #1e293b;
+      display: flex; justify-content: space-between; align-items: center;
+    }
+    header h1 { font-size: 18px; font-weight: 800; color: #38bdf8; }
+    header span { font-size: 11px; color: #94a3b8; background: #1e293b; padding: 4px 8px; border-radius: 6px; }
+    .container { max-width: 520px; margin: 0 auto; padding: 14px; }
+    .date-bar { display: flex; gap: 8px; margin-bottom: 14px; }
+    .date-bar input, .sim-box select, .sim-box input {
+      flex: 1; background: #1e293b; color: #f8fafc; border: 1px solid #334155;
+      border-radius: 10px; padding: 10px 12px; font-size: 14px;
+    }
+    .btn {
+      background: #0284c7; color: #fff; border: none; border-radius: 10px;
+      padding: 10px 16px; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    .btn:active { opacity: 0.85; }
+    .card {
+      background: #1e293b; border: 1px solid #334155; border-radius: 14px;
+      padding: 14px; margin-bottom: 12px;
+    }
+    .card-top {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; font-size: 12px; color: #94a3b8;
+    }
+    .badge {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      font-size: 11px; font-weight: 700;
+    }
+    .tier-S { background: #7c3aed; color: #fff; }
+    .tier-A { background: #2563eb; color: #fff; }
+    .tier-B { background: #0d9488; color: #fff; }
+    .tier-C { background: #d97706; color: #fff; }
+    .tier-D { background: #dc2626; color: #fff; }
+    .b2b { background: #991b1b; color: #fecaca; margin-left: 4px; }
+    .status-tag { background: #334155; color: #cbd5e1; }
+    .matchup { font-size: 15px; font-weight: 700; margin-bottom: 10px; line-height: 1.4; }
+    .score-grid {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px;
+      background: #0f172a; padding: 10px; border-radius: 10px; text-align: center;
+    }
+    .score-label { font-size: 11px; color: #94a3b8; margin-bottom: 3px; }
+    .score-val { font-size: 16px; font-weight: 800; color: #f8fafc; }
+    .winner-row {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #334155;
+      display: flex; justify-content: space-between; align-items: center; font-size: 13px;
+    }
+    .winner-name { color: #38bdf8; font-weight: 800; font-size: 14px; }
+    .margin-pill { background: #0369a1; color: #e0f2fe; padding: 3px 9px; border-radius: 999px; font-weight: 700; }
+    .team-row {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 12px; background: #1e293b; border: 1px solid #334155;
+      border-radius: 12px; margin-bottom: 8px;
+    }
+    .axes { font-size: 11px; color: #94a3b8; margin-top: 4px; }
+    .sim-box { display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px; }
+    .tab-bar {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      background: #0f172a; border-top: 1px solid #1e293b;
+      display: flex; justify-content: space-around; padding: 10px 0;
+    }
+    .tab-btn {
+      background: none; border: none; color: #64748b; font-size: 13px;
+      font-weight: 700; padding: 6px 16px; cursor: pointer;
+    }
+    .tab-btn.active { color: #38bdf8; }
+    .hidden { display: none; }
+    .msg { text-align: center; color: #94a3b8; padding: 30px 10px; font-size: 14px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>공도리 NBA V1</h1>
+    <span>SOS · B2B 자동반영</span>
+  </header>
+
+  <div class="container">
+    <!-- 탭 1: 오늘 경기 -->
+    <section id="tab-games">
+      <div class="date-bar">
+        <input type="date" id="gameDate" />
+        <button class="btn" onclick="loadDaily()">조회</button>
+      </div>
+      <div id="gamesList"><div class="msg">불러오는 중...</div></div>
+    </section>
+
+    <!-- 탭 2: 매치업 시뮬레이터 -->
+    <section id="tab-sim" class="hidden">
+      <div class="card sim-box">
+        <label style="font-size:12px;color:#94a3b8;">홈 팀</label>
+        <select id="simHome"></select>
+        <label style="font-size:12px;color:#94a3b8;">원정 팀</label>
+        <select id="simAway"></select>
+        <label style="font-size:12px;color:#94a3b8;">경기 날짜 (B2B 자동체크)</label>
+        <input type="date" id="simDate" />
+        <button class="btn" onclick="runSim()">예측 실행</button>
+      </div>
+      <div id="simResult"></div>
+    </section>
+
+    <!-- 탭 3: 구단 티어 -->
+    <section id="tab-teams" class="hidden">
+      <div id="teamsList"><div class="msg">불러오는 중...</div></div>
+    </section>
+  </div>
+
+  <nav class="tab-bar">
+    <button class="tab-btn active" onclick="switchTab('games', this)">오늘 경기</button>
+    <button class="tab-btn" onclick="switchTab('sim', this)">시뮬레이터</button>
+    <button class="tab-btn" onclick="switchTab('teams', this)">구단 티어</button>
+  </nav>
+
+  <script>
+    const SUPABASE_URL = 'https://pipvltyspjwztgrurnjg.supabase.co';
+    const SUPABASE_KEY = '여기에_복사한_API_KEY_붙여넣기';
+
+    const db = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+    // 한국시간 오늘 날짜 세팅
+    const kstToday = new Date(Date.now() + 9 * 60 * 60 * 1000).toISOString().slice(0, 10);
+    document.getElementById('gameDate').value = kstToday;
+    document.getElementById('simDate').value = kstToday;
+
+    function switchTab(name, el) {
+      ['games', 'sim', 'teams'].forEach(t => {
+        document.getElementById('tab-' + t).classList.toggle('hidden', t !== name);
+      });
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      el.classList.add('active');
+    }
+
+    function renderCard(g, timeText) {
+      const b2bBadges =
+        (g.home_b2b ? '<span class="badge b2b">홈 B2B</span>' : '') +
+        (g.away_b2b ? '<span class="badge b2b">원정 B2B</span>' : '');
+      const marginStr = (g.final_margin >= 0 ? '+' : '') + g.final_margin;
+      return `
+        <div class="card">
+          <div class="card-top">
+            <div>
+              <strong>${timeText || ''}</strong>
+              <span class="badge tier-${g.home_tier}">${g.home_tier}</span> vs
+              <span class="badge tier-${g.away_tier}">${g.away_tier}</span>
+              ${b2bBadges}
+            </div>
+            <span class="badge status-tag">${g.status_note || '1차반영'}</span>
+          </div>
+          <div class="matchup">${g.matchup}</div>
+          <div class="score-grid">
+            <div><div class="score-label">홈 예상</div><div class="score-val">${g.home_proj_score}</div></div>
+            <div><div class="score-label">원정 예상</div><div class="score-val">${g.away_proj_score}</div></div>
+            <div><div class="score-label">예상 총점</div><div class="score-val">${g.proj_total}</div></div>
+          </div>
+          <div class="winner-row">
+            <span>예측 승리: <span class="winner-name">${g.predicted_winner}</span></span>
+            <span class="margin-pill">마진 ${marginStr}</span>
+          </div>
+        </div>`;
+    }
+
+    async function loadDaily() {
+      const box = document.getElementById('gamesList');
+      const d = document.getElementById('gameDate').value;
+      box.innerHTML = '<div class="msg">불러오는 중...</div>';
+      const { data, error } = await db.rpc('get_nba_daily_predictions', { p_game_date: d });
+      if (error) {
+        box.innerHTML = `<div class="msg">오류: ${error.message}</div>`;
+        return;
+      }
+      if (!data || data.length === 0) {
+        box.innerHTML = '<div class="msg">해당 날짜에 등록된 경기가 없습니다.</div>';
+        return;
+      }
+      box.innerHTML = data.map(g => renderCard(g, g.tipoff_kst)).join('');
+    }
+
+    async function loadTeams() {
+      const { data, error } = await db.rpc('get_nba_teams');
+      const list = document.getElementById('teamsList');
+      if (error || !data) {
+        list.innerHTML = `<div class="msg">오류: ${error?.message || '데이터 없음'}</div>`;
+        return;
+      }
+      list.innerHTML = data.map((t, idx) => `
+        <div class="team-row">
+          <div>
+            <strong>${idx + 1}. ${t.team_name_ko}</strong>
+            <span class="badge tier-${t.tier}" style="margin-left:6px;">${t.tier}</span>
+            <div class="axes">공 ${t.axis_1} · 수 ${t.axis_2} · 외 ${t.axis_3} · 트 ${t.axis_4} · 클 ${t.axis_5} · L5 ${t.axis_6}</div>
+          </div>
+          <div style="font-size:18px;font-weight:800;color:#38bdf8;">${t.axis_sum}</div>
+        </div>`).join('');
+
+      const opts = data.map(t => `<option value="${t.team_code}">${t.team_name_ko} (${t.tier} / ${t.axis_sum})</option>`).join('');
+      document.getElementById('simHome').innerHTML = opts;
+      document.getElementById('simAway').innerHTML = opts;
+      if (data.length > 1) document.getElementById('simAway').selectedIndex = 1;
+    }
+
+    async function runSim() {
+      const home = document.getElementById('simHome').value;
+      const away = document.getElementById('simAway').value;
+      const d = document.getElementById('simDate').value;
+      const res = document.getElementById('simResult');
+      if (home === away) { res.innerHTML = '<div class="msg">서로 다른 팀을 선택해 주세요.</div>'; return; }
+      res.innerHTML = '<div class="msg">계산 중...</div>';
+      const { data, error } = await db.rpc('predict_nba_match', {
+        p_home_code: home, p_away_code: away, p_game_date: d
+      });
+      if (error || !data?.length) {
+        res.innerHTML = `<div class="msg">오류: ${error?.message || '결과 없음'}</div>`;
+        return;
+      }
+      res.innerHTML = renderCard(data[0], '시뮬레이션');
+    }
+
+    loadDaily();
+    loadTeams();
+  </script>
+</body>
+</html>
